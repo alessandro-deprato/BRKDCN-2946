@@ -1,0 +1,63 @@
+vxlan:
+  overlay:
+    vrfs:
+      - name: non-production_vrf
+        vrf_vlan_name: non-production_vrf
+        vrf_intf_desc: non-production_vrf
+        vrf_description: non-production_vrf
+        loopback_route_tag: 12345        
+        adv_host_routes: false
+        adv_default_routes: false
+        static_default_route: false
+        redist_direct_routemap: fabric-rmap-redist-subnet
+        vrf_attach_group: border_leaves
+        vrf_id: 200001
+        vlan_id: 601        
+    vrf_attach_groups:
+      - name: border_leaves
+        switches:
+          - hostname: border-1
+          - hostname: border-2
+      - name: compute_leaves
+        switches:
+          - hostname: leaf-1
+          - hostname: leaf-2
+          - hostname: leaf-3
+    networks:
+      - name: non-prod_network_1
+        
+        net_id: 202400
+        vlan_id: 2400
+        is_l2_only: false
+        vrf_name: non-production_vrf
+        vlan_name: non-prod_network_1
+        gw_ip_address: 172.25.100.254/24
+        int_desc: non-production_vrf
+        mtu_l3intf: 9000
+        multicast_group_address: 239.1.1.1
+        network_attach_group: non-prod_network_1_access
+      - name: non-prod_network_2
+        net_id: 102401
+        vlan_id: 2401
+        is_l2_only: false
+        vrf_name: non-production_vrf
+        vlan_name: non-prod_network_2
+        gw_ip_address: 172.25.101.254/24
+        int_desc: non-production_vrf
+        mtu_l3intf: 9000
+        multicast_group_address: 239.1.1.2
+        network_attach_group: non-prod_network_2_trunk
+    network_attach_groups:
+      - name: non-prod_network_1_access
+        switches:
+          - hostname: leaf-3
+            ports:
+              - Ethernet1/7
+      - name: non-prod_network_2_trunk
+        switches:
+          - hostname: leaf-1
+            ports:
+              - Port-Channel10
+          - hostname: leaf-2
+            ports:
+              - Port-Channel10

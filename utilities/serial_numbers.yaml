@@ -1,0 +1,49 @@
+---
+# Device information mapping for different environments
+# These are selected dynamically based on deploy_environment variable
+
+device_info:
+  staging:
+    spine-1:
+      serial: "9QKZJO9OY2E"
+      ip_address: "172.23.254.25"
+    spine-2:
+      serial: "9K5IVYYEL7B"
+      ip_address: "172.23.254.26"
+    leaf-1:
+      serial: "90ZM2T8JM5O"
+      ip_address: "172.23.254.29"
+    leaf-2:
+      serial: "9HGF4EDOY26"
+      ip_address: "172.23.254.30"
+    leaf-3:
+      serial: "9AAZ6GD8SQT"
+      ip_address: "172.23.254.31"
+    border-1:
+      serial: "9XHXJQXPUNV"
+      ip_address: "172.23.254.27"
+    border-2:
+      serial: "9DAWG9PH4G5"
+      ip_address: "172.23.254.28"
+  production:
+    spine-1:
+      serial: "9QD1GMAR56Q"
+      ip_address: "172.23.254.45"
+    spine-2:
+      serial: "9H83F52Z1AQ"
+      ip_address: "172.23.254.46"
+    leaf-1:
+      serial: "9DG2UGQVQGG"
+      ip_address: "172.23.254.49"
+    leaf-2:
+      serial: "9LGSML12876"
+      ip_address: "172.23.254.50"
+    leaf-3:
+      serial: "9HG65250D97"
+      ip_address: "172.23.254.51"
+    border-1:
+      serial: "9WXIJHC191M"
+      ip_address: "172.23.254.47"
+    border-2:
+      serial: "99SRFPFAFBA"
+      ip_address: "172.23.254.48"

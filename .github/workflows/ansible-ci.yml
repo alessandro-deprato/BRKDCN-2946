@@ -1,0 +1,196 @@
+name: VXLAN As Code - Safe Deployment
+
+on:
+  # Only pushes to main (i.e., merges) → production
+  push:
+    branches:
+      - main
+
+  # PRs targeting main → staging
+  pull_request:
+    branches:
+      - main
+
+  # Manual run → validate only
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref || 'manual' }}
+  cancel-in-progress: false
+
+jobs:
+  # 1) Manual run → validate
+  validate:
+    name: Validate Configuration
+    runs-on: self-hosted
+    if: github.event_name == 'workflow_dispatch'
+    env:
+      # Common credentials (inherited by all steps)
+      ND_USERNAME: ${{ secrets.ND_USERNAME }}
+      ND_PASSWORD: ${{ secrets.ND_PASSWORD }}
+      ND_DOMAIN: ${{ secrets.ND_DOMAIN }}
+      NDFC_SW_USERNAME: ${{ secrets.NDFC_SW_USERNAME }}
+      NDFC_SW_PASSWORD: ${{ secrets.NDFC_SW_PASSWORD }}
+      # Environment-specific
+      ND_HOST: ${{ vars.ND_STAGING }}
+      DC_VXLAN_RULES: ${{ vars.DC_VXLAN_RULES }}
+      NETBOX_URL: ${{ vars.NETBOX_URL }}
+      NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yaml
+
+      - name: Render topology for staging
+        run: |
+          python3 utilities/render_topology.py staging
+          echo "✅ Topology rendered for staging"
+
+      - name: Run validation playbook
+        run: |
+          echo "🔍 Validating configuration for manual run by ${{ github.actor }}"
+          ansible-playbook -i inventory.yaml validate.yaml -e "deploy_environment=staging"
+
+      - name: Validation summary
+        if: always()
+        run: |
+          echo "### Validation Summary ✅" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Triggered by**: ${{ github.actor }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+
+  # 2) PR into main → staging
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: self-hosted
+    if: github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main'
+    env:
+      # Common credentials (inherited by all steps)
+      ND_USERNAME: ${{ secrets.ND_USERNAME }}
+      ND_PASSWORD: ${{ secrets.ND_PASSWORD }}
+      ND_DOMAIN: ${{ secrets.ND_DOMAIN }}
+      NDFC_SW_USERNAME: ${{ secrets.NDFC_SW_USERNAME }}
+      NDFC_SW_PASSWORD: ${{ secrets.NDFC_SW_PASSWORD }}
+      # Environment-specific
+      ND_HOST: ${{ vars.ND_STAGING }}
+      DC_VXLAN_RULES: ${{ vars.DC_VXLAN_RULES }}
+      NETBOX_URL: ${{ vars.NETBOX_URL }}
+      NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yaml
+
+      - name: Render topology for staging
+        run: |
+          python3 utilities/render_topology.py staging
+          echo "✅ Topology rendered for staging"
+
+      - name: Deploy to staging environment
+        run: |
+          echo "🚀 Deploying to staging for PR #${{ github.event.pull_request.number }}"
+          ansible-playbook -i inventory.yaml vxlan.yaml -e "deploy_environment=staging"
+
+      - name: Staging deployment summary
+        if: always()
+        run: |
+          echo "### Staging Deployment Summary 🎯" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Pull Request**: #${{ github.event.pull_request.number }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.head_ref }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+
+  # 3) Merge (push) to main → production
+  deploy-production:
+    name: Deploy to Production
+    runs-on: self-hosted
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    env:
+      # Common credentials (inherited by all steps)
+      ND_USERNAME: ${{ secrets.ND_USERNAME }}
+      ND_PASSWORD: ${{ secrets.ND_PASSWORD }}
+      ND_DOMAIN: ${{ secrets.ND_DOMAIN }}
+      NDFC_SW_USERNAME: ${{ secrets.NDFC_SW_USERNAME }}
+      NDFC_SW_PASSWORD: ${{ secrets.NDFC_SW_PASSWORD }}
+      # Environment-specific
+      ND_HOST: ${{ vars.ND_PRODUCTION }}
+      DC_VXLAN_RULES: ${{ vars.DC_VXLAN_RULES }}
+      NETBOX_URL: ${{ vars.NETBOX_URL }}
+      NETBOX_TOKEN: ${{ secrets.NETBOX_TOKEN }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          ansible-galaxy collection install -r requirements.yaml
+
+      - name: Render topology for production
+        run: |
+          python3 utilities/render_topology.py production
+          echo "✅ Topology rendered for production"
+
+      - name: Create pre-deployment snapshot
+        run: |
+          echo "📸 Creating pre-deployment snapshot..."
+          SNAPSHOT_NAME="pre-deploy-$(date +%Y%m%d-%H%M%S)"
+          echo "SNAPSHOT_PRE=$SNAPSHOT_NAME" >> $GITHUB_ENV
+          ansible-playbook -i inventory.yaml tests/nd_delta/create_snapshot.yaml \
+            -e "deploy_environment=production" \
+            -e "snapshot_name=$SNAPSHOT_NAME"
+          PRE_JOB_ID=$(cat assurance_job_id.txt)
+          echo "PRE_JOB_ID=$PRE_JOB_ID" >> $GITHUB_ENV
+
+      - name: Deploy to production
+        run: |
+          echo "🚀 Deploying to production (main)"
+          ansible-playbook -i inventory.yaml vxlan.yaml -e "deploy_environment=production"
+
+      - name: Perform delta analysis
+        run: |
+          echo "📊 Analyzing configuration delta..."
+          echo "Pre-deployment Job ID: ${{ env.PRE_JOB_ID }}"
+          ansible-playbook -i inventory.yaml tests/nd_delta/snapshot_delta.yaml \
+            -e "deploy_environment=production" \
+            -e "snapshot_pre=${{ env.PRE_JOB_ID }}"
+
+      - name: Production deployment summary
+        if: always()
+        run: |
+          echo "### Production Deployment Summary 🚀" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **Branch**: ${{ github.ref_name }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Commit**: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Status**: ${{ job.status }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "#### Snapshots 📸" >> $GITHUB_STEP_SUMMARY
+          echo "- **Pre-deployment**: ${{ env.SNAPSHOT_PRE }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Pre-deployment Job ID**: ${{ env.PRE_JOB_ID }}" >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,71 @@
+- name: Run Post-change validation
+  hosts: nac-fabric1
+  gather_facts: yes
+
+  vars:
+    nd_login: &nd_login
+      host: "{{ ansible_host }}"
+      username: "{{ lookup('env', 'ND_USERNAME') }}"
+      password: "{{ lookup('env', 'ND_PASSWORD') }}"
+      validate_certs: false
+      use_proxy: false
+    git_commit_sha: "{{ lookup('ansible.builtin.env', 'GITHUB_SHA') }}"
+    ig_name: default
+    site_name: BRKDCN-2946
+    ansible_connection: ansible.netcommon.httpapi
+    ansible_network_os: cisco.nd.nd
+    ansible_httpapi_validate_certs: false
+    ansible_httpapi_use_ssl: true
+    ansible_httpapi_use_proxy: false
+
+  tasks:
+    - name: Trigger instant assurance analysis job
+      cisco.nd.nd_instant_assurance_analysis:
+        <<: *nd_login
+        insights_group: "{{ ig_name }}"
+        site_name: "{{ site_name }}"
+        state: present
+      register: instant_analysis_triggered
+
+    - name: Wait until instant assurance analysis is completed
+      cisco.nd.nd_instant_assurance_analysis:
+        <<: *nd_login
+        insights_group: "{{ ig_name }}"
+        site_name: "{{ site_name }}"
+        job_id: "{{ instant_analysis_triggered.current.jobId }}"
+        state: query
+      register: instant_analysis_info
+      until: instant_analysis_info.current.operSt == "COMPLETE"
+      retries: 200
+      delay: 6
+    
+    - name: Debug instant analysis info
+      debug:
+        var: instant_analysis_info
+
+    - name: Trigger delta analysis
+      cisco.nd.nd_delta_analysis:
+        <<: *nd_login
+        insights_group: "{{ ig_name }}"
+        site_name: "{{ site_name }}"
+        name: "delta_{{ site_name }}_{{ git_commit_sha }}"
+        earlier_epoch_id: "{{ snapshot_pre }}"
+        later_epoch_id: "{{ instant_analysis_info.current.epochInfo.epochId }}"
+        state: present
+      register: delta_analysis_info
+
+    - name: Validate delta analysis
+      cisco.nd.nd_delta_analysis:
+        <<: *nd_login
+        insights_group: "{{ ig_name }}"
+        site_name: "{{ site_name }}"
+        name: "delta_{{ site_name }}_{{ git_commit_sha }}"
+        state: validate
+      register: delta_analysis_results
+      until: delta_analysis_results is succeeded
+      retries: 5 
+      delay: 2  
+    
+    - name: Debug delta analysis results
+      debug:
+        var: delta_analysis_results

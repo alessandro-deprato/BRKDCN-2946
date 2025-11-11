@@ -1,0 +1,106 @@
+vxlan:
+  topology:
+    switches:
+      - name: spine-1
+        serial_number: {{ device_info__spine-1__serial }}
+        role: spine
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__spine-1__ip_address }}
+          subnet_mask_ipv4: 23
+      - name: spine-2
+        serial_number: {{ device_info__spine-2__serial }}
+        role: spine
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__spine-2__ip_address }}
+          subnet_mask_ipv4: 23
+      - name: leaf-1
+        serial_number: {{ device_info__leaf-1__serial }}
+        role: leaf
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__leaf-1__ip_address }}
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: port-channel10
+            mode: trunk
+            description: 'prod_host_2'
+            enabled: true
+            pc_mode: active
+            vpc_id: 10 
+            speed: auto  
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+            members:
+              - eth1/4
+      - name: leaf-2
+        role: leaf
+        serial_number: {{ device_info__leaf-2__serial }}
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__leaf-2__ip_address }}
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: e1/5
+            mode: access
+            description: 'no_prod_host_2'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+          - name: port-channel10
+            mode: trunk
+            description: 'prod_host_2'
+            enabled: true
+            pc_mode: active
+            vpc_id: 10 
+            speed: auto  
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+            members:
+              - eth1/4
+      - name: leaf-3
+        role: leaf
+        serial_number: {{ device_info__leaf-3__serial }}
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__leaf-3__ip_address }}
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: eth1/3
+            mode: access
+            description: 'prod_host_1'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+          - name: eth1/4
+            mode: access
+            description: 'no_prod_host_1'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+      - name: border-1
+        role: border
+        serial_number: {{ device_info__border-1__serial }}
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__border-1__ip_address }}
+          subnet_mask_ipv4: 23
+      - name: border-2
+        serial_number: {{ device_info__border-2__serial }}
+        role: border
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: {{ device_info__border-2__ip_address }}
+          subnet_mask_ipv4: 23
+    vpc_peers:
+      - peer1: leaf-1
+        peer2: leaf-2
+        peer1_peerlink_interfaces:
+          - name: Ethernet1/9
+        peer2_peerlink_interfaces:
+          - name: Ethernet1/9
+        domain_id: 46

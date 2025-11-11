@@ -1,0 +1,106 @@
+vxlan:
+  topology:
+    switches:
+      - name: spine-1
+        serial_number: 9QKZJO9OY2E
+        role: spine
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.25
+          subnet_mask_ipv4: 23
+      - name: spine-2
+        serial_number: 9K5IVYYEL7B
+        role: spine
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.26
+          subnet_mask_ipv4: 23
+      - name: leaf-1
+        serial_number: 90ZM2T8JM5O
+        role: leaf
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.29
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: port-channel10
+            mode: trunk
+            description: 'prod_host_2'
+            enabled: true
+            pc_mode: active
+            vpc_id: 10 
+            speed: auto  
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+            members:
+              - eth1/4
+      - name: leaf-2
+        role: leaf
+        serial_number: 9HGF4EDOY26
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.30
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: e1/5
+            mode: access
+            description: 'no_prod_host_2'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+          - name: port-channel10
+            mode: trunk
+            description: 'prod_host_2'
+            enabled: true
+            pc_mode: active
+            vpc_id: 10 
+            speed: auto  
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+            members:
+              - eth1/4
+      - name: leaf-3
+        role: leaf
+        serial_number: 9AAZ6GD8SQT
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.31
+          subnet_mask_ipv4: 23
+        interfaces:
+          - name: eth1/3
+            mode: access
+            description: 'prod_host_1'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+          - name: eth1/4
+            mode: access
+            description: 'no_prod_host_1'
+            enabled: true
+            speed: auto
+            spanning_tree_portfast: true
+            enable_bpdu_guard: true
+      - name: border-1
+        role: border
+        serial_number: 9XHXJQXPUNV
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.27
+          subnet_mask_ipv4: 23
+      - name: border-2
+        serial_number: 9DAWG9PH4G5
+        role: border
+        management:
+          default_gateway_v4: 172.23.255.254
+          management_ipv4_address: 172.23.254.28
+          subnet_mask_ipv4: 23
+    vpc_peers:
+      - peer1: leaf-1
+        peer2: leaf-2
+        peer1_peerlink_interfaces:
+          - name: Ethernet1/9
+        peer2_peerlink_interfaces:
+          - name: Ethernet1/9
+        domain_id: 46
